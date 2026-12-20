@@ -3,8 +3,11 @@
 .SYNOPSIS
   一键安装「用户级接续指令（按技术栈拆分版）」到本机 VS Code。
 .DESCRIPTION
-  把 templates\ 下的 5 个拆分指令逐个安装/更新到 %APPDATA%\Code\User\prompts\：
+  把 templates\ 下的 5 个拆分指令逐个安装/更新到本机 VS Code 的用户级指令目录：
     跨项目接续协议 / Rust项目规范 / 服务端与数据规范 / 前端规范 / Zig项目规范
+  目标目录：新版 VS Code 已统一改用 %USERPROFILE%\.copilot\instructions（也是它实际加载的位置），
+    该目录存在就装到那里；不存在（老版本）才回退旧的 %APPDATA%\Code\User\prompts。
+    装回旧目录会让同一指令出现两份，且再次触发 VS Code 迁移动画里的「自定义项已存在」冲突。
   幂等：缺失→安装、过旧→更新、一致→不动、比本机旧→跳过（版本守卫）。
   不再安装旧版 用户级指令.instructions.md（它只作索引/兼容存根）。
   供“打开项目自检”任务（.vscode/tasks.json）与 AI 接续自检共用。
@@ -25,7 +28,9 @@ if (-not $env:APPDATA) {
     exit 2
 }
 
-$targetDir = Join-Path $env:APPDATA "$channel\User\prompts"
+$newDir = Join-Path $env:USERPROFILE '.copilot\instructions'
+$legacyDir = Join-Path $env:APPDATA "$channel\User\prompts"
+$targetDir = if ((-not $Insiders) -and (Test-Path $newDir)) { $newDir } else { $legacyDir }
 $srcDir = Join-Path $PSScriptRoot 'templates'
 $names = @('跨项目接续协议', 'Rust项目规范', '服务端与数据规范', '前端规范', 'Zig项目规范')
 
