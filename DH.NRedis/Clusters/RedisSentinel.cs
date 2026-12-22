@@ -170,7 +170,13 @@ public class RedisSentinel : RedisBase, IRedisCluster, IDisposable
     /// <param name="key">键</param>
     /// <param name="write">可写</param>
     /// <returns></returns>
-    public virtual IRedisNode? SelectNode(String key, Boolean write) => null;
+    public virtual IRedisNode? SelectNode(String key, Boolean write)
+    {
+        if (_cluster != null) return _cluster.SelectNode(key, write);
+        if (_replication != null) return _replication.SelectNode(key, write);
+
+        return null;
+    }
 
     /// <summary>根据异常重选节点</summary>
     /// <param name="key">键</param>
@@ -178,11 +184,21 @@ public class RedisSentinel : RedisBase, IRedisCluster, IDisposable
     /// <param name="node"></param>
     /// <param name="exception"></param>
     /// <returns></returns>
-    public virtual IRedisNode? ReselectNode(String key, Boolean write, IRedisNode node, Exception exception) => null;
+    public virtual IRedisNode? ReselectNode(String key, Boolean write, IRedisNode node, Exception exception)
+    {
+        if (_cluster != null) return _cluster.ReselectNode(key, write, node, exception);
+        if (_replication != null) return _replication.ReselectNode(key, write, node, exception);
+
+        return null;
+    }
 
     /// <summary>重置节点。设置成功状态</summary>
     /// <param name="node"></param>
-    public virtual void ResetNode(IRedisNode node) { }
+    public virtual void ResetNode(IRedisNode node)
+    {
+        _cluster?.ResetNode(node);
+        _replication?.ResetNode(node);
+    }
     #endregion
 
     #region 辅助

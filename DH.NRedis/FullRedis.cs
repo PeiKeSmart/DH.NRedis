@@ -148,6 +148,8 @@ public class FullRedis : Redis
         {
             if (dic.TryGetValue("Prefix", out var str))
                 Prefix = str;
+            if (dic.TryGetValue("Mode", out str))
+                Mode = str;
             if (dic.TryGetValue("AutoDetect", out str))
                 AutoDetect = str.ToBoolean();
         }
@@ -170,12 +172,16 @@ public class FullRedis : Redis
             var info = Info;
             if (info != null)
             {
-                if (info.TryGetValue("redis_mode", out var mode)) Mode = mode;
+                var configuredMode = Mode;
+                var mode = configuredMode;
+                if ((mode.IsNullOrEmpty() || AutoDetect) && info.TryGetValue("redis_mode", out var detectedMode))
+                    mode = detectedMode;
+                if (!mode.IsNullOrEmpty()) Mode = mode;
                 // 主从复制时，仅master有connected_slaves，因此Server地址必须把master节点放在第一位
                 info.TryGetValue("role", out var role);
                 info.TryGetValue("connected_slaves", out var connected_slaves);
 
-                if (!AutoDetect)
+                if (!AutoDetect && mode.IsNullOrEmpty())
                 {
                     Cluster = null;
                 }

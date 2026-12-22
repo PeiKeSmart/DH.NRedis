@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Net.Sockets;
+using System.IO;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using NewLife.Collections;
@@ -309,6 +310,26 @@ public class Redis : Cache, IConfigMapping, ILogFeature
             if (dic.TryGetValue("ProtocolVersion", out str))
                 ProtocolVersion = str.ToInt();
 
+            if (dic.TryGetValue("SslProtocol", out str) || dic.TryGetValue("TlsProtocol", out str))
+            {
+                if (Enum.TryParse<SslProtocols>(str, true, out var protocols))
+                    SslProtocol = protocols;
+            }
+            else if (dic.TryGetValue("Ssl", out str) || dic.TryGetValue("Tls", out str) || dic.TryGetValue("UseTls", out str))
+            {
+                SslProtocol = str.ToBoolean() ? SslProtocols.Tls12 : SslProtocols.None;
+            }
+
+            if (SslProtocol == SslProtocols.None && !Server.IsNullOrEmpty() && Server.StartsWith("rediss://", StringComparison.OrdinalIgnoreCase))
+                SslProtocol = SslProtocols.Tls12;
+
+            if (dic.TryGetValue("Certificate", out str) || dic.TryGetValue("Cert", out str) || dic.TryGetValue("CertificateFile", out str))
+            {
+                var certificatePassword = dic.TryGetValue("CertificatePassword", out var pwd) || dic.TryGetValue("CertPassword", out pwd) ? pwd : null;
+                if (!str.IsNullOrEmpty() && File.Exists(str))
+                    Certificate = certificatePassword.IsNullOrEmpty() ? new X509Certificate2(str) : new X509Certificate2(str, certificatePassword);
+            }
+
             if (dic.TryGetValue("MaxMessageSize", out str) && str.ToInt(-1) >= 0)
                 MaxMessageSize = str.ToInt();
 
@@ -421,7 +442,13 @@ public class Redis : Cache, IConfigMapping, ILogFeature
 
     /// <summary>设置服务端地址列表</summary>
     /// <param name="services"></param>
-    public void SetSevices(NetUri[] services) => _servers = services;
+    public void SetSevices(NetUri[] services)
+    {
+        _servers = services;
+
+        // 拓扑刷新后必须重建连接池，否则仍可能复用旧种子节点连接。
+        _Pool = null;
+    }
 
     /// <summary>创建连接客户端</summary>
     /// <returns></returns>
