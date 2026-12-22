@@ -34,4 +34,13 @@ applyTo: "**/*.zig,**/build.zig,**/build.zig.zon"
 - 5xx 只留给真正的服务故障兜底，且日志必须写清三要素（做什么 / 为什么 / 失败上下文）。
 - 反例（TrafficStatistics.Zig，2026-12-21）：`/member/login` 在「统一登录未配置」时返回 503 提示页，用户侧表现为 502 错误页（看不到提示）；改成 200 后浏览器直接显示具体缺项与后台配置入口。
 
-<!-- 版本：2026.12.21.1（content 变更请递增；本文件按 applyTo 按需加载，勿把细则塞回 "**" 版） -->
+## 后台 MVC 守卫：统一用 `admin_area.pageGuard`（用户偏好 · 全 Zig MVC 项目）
+
+- **凡是用 `Pek.ZDsMallUI` 的 Zig MVC 项目，后台控制器一律用库的 `admin_area.pageGuard(XxxController, adminOf, action)`**，不许在各控制器里复制一份本地 `guard`（用户 2026-12-22 原话：「接入 YuanJianBangCom 的 `admin_area.pageGuard`（RBAC + 请求级串行锁） 这个应该其他的MVC项目也都要有吧」）。
+- `pageGuard` 一次做完：计时起点（`markRequestStart`）/ 区域校验 / **请求级串行锁**（后台共用一条 `zcode.Session` 必须串行）/ 未登录 302（带 `returnUrl`）/ **RBAC 默认恒开**（页面级 + 动作级）。
+- 写法：`fn guard(comptime action: ...) ... { return admin_area.pageGuard(XxxController, adminOf, action); }` + `fn adminOf(controller: *XxxController) *admin_area.AdminArea { return controller.ui.admin(); }`；多入口守卫（如 `Fileman` 的 `guardIndex` / `guardEdit` / `guardSave`）同样逐个包 `pageGuard`；单参 `guard(raw, c)` 固定动作的直接 `pageGuard(..., XxxController.index)`。
+- **唯一例外**：JSON 接口（如 AI 助手 `POST`、SSE 流）未登录要返回 401 JSON 而不是 302 —— 在 `pageGuard` 外包一层判 `currentUser(c).len == 0`，其余仍走 `pageGuard`；SSE 长连接不要占串行锁。
+- 内置「管理员」角色空权限由库启动时 `role_seed.ensureAdminRolePermissions` 按 `Menu` 表补默认（只补空、不覆盖）；其它角色去「角色权限管理」勾。
+- 已接入项目（2026-12-22）：`YuanJianBangCom`、`PeiKeSmartCom`、`HaiLinXCom`、`Pek.ZTools`（591-tools/src）、`TrafficStatistics.Zig`。
+
+<!-- 版本：2026.12.22.1（content 变更请递增；本文件按 applyTo 按需加载，勿把细则塞回 "**" 版） -->
